@@ -24,6 +24,7 @@ Every rule below reflects a real, deliberate AP control decision — not a gener
 - **Frontend:** React + TypeScript (Vite), with an invoice queue, full exception breakdown per invoice, an approval-routing worklist, a supplier query log, a payment-run builder, creditor reconciliation, and a KPI dashboard with hand-rolled SVG/CSS charts — no charting library dependency for something this small.
 - **Docker Compose one-command setup**, verified by actually cloning the public repo fresh into an isolated directory and running `docker compose up` from a cold, unmodified state — not just written and assumed to work.
 - **Authentication:** deliberately not present yet. A full JWT-based login system was built and verified working, then removed again on purpose rather than shipped half-secured — every action in the system is still individually attributed to a named reviewer, it's just selected rather than logged into. Real auth is scoped for later, once it can be paired with a proper security review rather than bolted on as a checkbox.
+- **No auth means no network exposure, on purpose.** All three Docker Compose ports are bound to `127.0.0.1` explicitly, and Postgres isn't published to the host at all — the app is reachable only from the exact machine running it, never from anything else on the same network, which is the right tradeoff for something with no login system.
 
 ## Built with AI-assisted engineering
 
