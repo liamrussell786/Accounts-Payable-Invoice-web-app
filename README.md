@@ -37,7 +37,25 @@ Read-only endpoints (invoice/statement browsing, invoice **creation**) remain un
 
 Remaining from Phase 6, unaffected by the above: fuzzy/AI-assisted statement matching, near-duplicate detection, and CSV/XLSX export (all algorithmic, no LLM needed) — not yet built. Natural-language queue search, drafted supplier query emails, and a real auth system are all on hold — the first two pending a decision on live LLM integration, auth pending a proper security design.
 
-## Local setup
+## Quick Start (Docker)
+
+The fastest way to run this — clone the repo and run one command, no local Python/Node/Postgres install needed:
+
+```
+git clone https://github.com/liamrussell786/Accounts-Payable-Invoice-web-app.git
+cd Accounts-Payable-Invoice-web-app
+docker compose up
+```
+
+That starts Postgres, runs migrations, seeds config-only reference data (currencies, departments, payment terms, approval tiers, tolerances), and starts both the API and the frontend. Once it settles, open **http://localhost:5173** — the app starts genuinely empty (no invoices), ready to use.
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running (on Windows this means WSL2 enabled — Docker Desktop prompts you to set this up on first run if it isn't already). First run builds the images and takes a few minutes; after that, `docker compose up` starts in seconds. `docker compose down` stops everything; add `-v` to also wipe the database volume for a fully fresh start. Both the backend and frontend run in dev mode with live-reload — editing code on your host machine (`backend/` or `frontend/`) is reflected in the running containers immediately.
+
+Verified end-to-end on Windows: cold build, clean restart from a fully stopped state, and a full create-invoice-through-the-browser flow (submitted, correctly triaged as "Escalate — No PO," then confirmed the database returns to empty on teardown) all confirmed working with zero manual setup beyond installing Docker Desktop.
+
+## Local setup (without Docker)
+
+If you'd rather run the backend and frontend directly on your machine instead of in containers:
 
 **Backend**
 ```
