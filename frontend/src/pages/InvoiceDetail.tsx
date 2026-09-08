@@ -259,6 +259,10 @@ export function InvoiceDetailPage() {
               <FlagBadge flagged={t.is_missing_receipt} onLabel="Missing Receipt" offLabel="OK" />
             </div>
             <div className="flag-row">
+              <span>PO Data (amount and quantities)</span>
+              <FlagBadge flagged={t.is_incomplete_po} onLabel="Incomplete" offLabel={t.is_missing_po ? "N/A" : "Complete"} />
+            </div>
+            <div className="flag-row">
               <span>Currency Check</span>
               <MatchBadge value={t.currency_match} />
             </div>
@@ -364,12 +368,12 @@ export function InvoiceDetailPage() {
             <div className="section-title">Routing</div>
             <div className="kv-list">
               <div className="kv-item">
-                <div className="kv-label">Reviewers Required</div>
-                <div className="kv-value">{t.reviewers_required}</div>
+                <div className="kv-label">Reviewer Approvals</div>
+                <div className="kv-value">{t.reviewers_approved} / {t.reviewers_required}</div>
               </div>
               <div className="kv-item">
                 <div className="kv-label">Owner Sign-off</div>
-                <div className="kv-value">{t.owner_signoff_required ? "Required" : "Not required"}</div>
+                <div className="kv-value">{t.owner_signoff_required ? (t.owner_approved ? "Received" : "Required — outstanding") : "Not required"}</div>
               </div>
               <div className="kv-item">
                 <div className="kv-label">Business Owner</div>
@@ -387,7 +391,8 @@ export function InvoiceDetailPage() {
           <div className="card card-pad">
             <div className="section-title">Record a Decision</div>
             <p style={{ fontSize: 13, color: "var(--color-text-muted)", marginTop: -4, marginBottom: 14 }}>
-              Every decision is attributed to a named reviewer — nothing here happens automatically.
+              Each reviewer counts once. Required owner sign-off is additional to reviewer approvals.
+              A rejection or query resets the approvals; a new review round needs fresh sign-offs.
             </p>
             <form onSubmit={handleRecordDecision} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="form-field">

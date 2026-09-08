@@ -18,7 +18,8 @@ class DecisionType(str, enum.Enum):
 class Decision(Base):
     """Append-only decision log — the audit trail. Unlike the workbook (which
     assumed one decision row per invoice), this table allows multiple rows
-    per invoice over time; "current decision" = the latest row by decided_at.
+    per invoice over time; latest event order is decided_at, created_at, id.
+    Invoice-level approval additionally requires all tier sign-offs.
     This is a deliberate improvement noted in the migration plan: it removes
     the ambiguity the workbook had for genuinely duplicated invoice numbers,
     and it means re-review/correction is just a new row, not an edit that

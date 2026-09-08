@@ -138,14 +138,18 @@ class TriageResultOut(BaseModel):
     qty_match: MatchResult
     is_duplicate: bool
     is_missing_po: bool
+    is_incomplete_po: bool
     is_missing_receipt: bool
     currency_match: MatchResult
     is_overdue: bool
     reviewers_required: int
     owner_signoff_required: bool
+    reviewers_approved: int
+    owner_approved: bool
+    approval_complete: bool
     current_decision_status: str  # DecisionType value, or "Pending"
     is_stale: bool
-    days_pending: int | None  # None once a decision exists — there's nothing left to be "pending"
+    days_pending: int | None  # Includes invoices awaiting the rest of their approvals.
     status: TriageStatus
 
 
@@ -191,14 +195,20 @@ class PaymentRunLineOut(BaseModel):
 
 class PaymentRunSupplierSummaryOut(BaseModel):
     supplier_name: str
+    currency_code: str
     invoice_count: int
+    total_amount: Decimal
+
+
+class PaymentRunCurrencyTotalOut(BaseModel):
+    currency_code: str
     total_amount: Decimal
 
 
 class PaymentRunOut(BaseModel):
     cutoff_days: int
     summary: list[PaymentRunSupplierSummaryOut]
-    ready_total: Decimal
+    ready_totals: list[PaymentRunCurrencyTotalOut]
     ready: list[PaymentRunLineOut]
     pending: list[PaymentRunLineOut]
 
@@ -243,6 +253,7 @@ class ExceptionBreakdownOut(BaseModel):
     qty_mismatch: int
     duplicate: int
     missing_po: int
+    incomplete_po: int
     missing_receipt: int
     currency_mismatch: int
 

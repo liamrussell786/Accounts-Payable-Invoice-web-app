@@ -3,6 +3,7 @@ import type { TriageStatus } from "../types";
 const STATUS_STYLE: Record<TriageStatus, string> = {
   "Hold — Duplicate Suspected": "badge-purple",
   "Escalate — No PO": "badge-red",
+  "Escalate — Incomplete PO Data": "badge-red",
   "Escalate — Currency Mismatch": "badge-red",
   "Query — Price Mismatch": "badge-amber",
   "Query — Qty Mismatch": "badge-amber",

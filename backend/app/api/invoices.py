@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.logic.queries import days_open, is_sla_breached
 from app.logic.status import TriageStatus
-from app.models import Department, Invoice, Supplier
+from app.models import Department, Invoice, Reviewer, Supplier
 from app.models.decision import Decision
 from app.models.query import Query
 from app.schemas import (
@@ -67,11 +67,15 @@ def _to_invoice_out(invoice: Invoice, db: Session, today: date, config) -> Invoi
             qty_match=result.qty_match,
             is_duplicate=result.is_duplicate,
             is_missing_po=result.is_missing_po,
+            is_incomplete_po=result.is_incomplete_po,
             is_missing_receipt=result.is_missing_receipt,
             currency_match=result.currency_match,
             is_overdue=result.is_overdue,
             reviewers_required=result.reviewers_required,
             owner_signoff_required=result.owner_signoff_required,
+            reviewers_approved=result.reviewers_approved,
+            owner_approved=result.owner_approved,
+            approval_complete=result.approval_complete,
             current_decision_status=current_status,
             is_stale=result.is_stale,
             days_pending=result.days_pending,
@@ -133,7 +137,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db)):
     decisions = (
         db.query(Decision)
         .filter(Decision.invoice_id == invoice_id)
-        .order_by(Decision.decided_at.desc())
+        .order_by(Decision.decided_at.desc(), Decision.created_at.desc(), Decision.id.desc())
         .all()
     )
     decision_rows = [
@@ -182,6 +186,11 @@ def record_decision(invoice_id: int, payload: DecisionCreate, db: Session = Depe
     invoice = db.get(Invoice, invoice_id)
     if invoice is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
+
+    if db.get(Reviewer, payload.reviewer_id) is None:
+        raise HTTPException(status_code=422, detail="Unknown reviewer_id")
+    if payload.decided_at and payload.decided_at > date.today():
+        raise HTTPException(status_code=422, detail="Decision date cannot be in the future")
 
     decision = Decision(
         invoice_id=invoice_id,

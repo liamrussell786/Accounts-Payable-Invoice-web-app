@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from app.logic.decisions import (
     DecisionRecord,
@@ -26,6 +26,22 @@ def test_current_decision_picks_latest_by_date():
     newer = DecisionRecord(DecisionType.APPROVED, date(2026, 7, 10))
     assert get_current_decision([older, newer]) is newer
     assert get_current_decision([newer, older]) is newer  # order-independent
+
+
+def test_same_day_decisions_use_server_timestamp_before_id():
+    morning = DecisionRecord(DecisionType.APPROVED, date(2026, 7, 5), id=3,
+                             created_at=datetime(2026, 7, 5, 9))
+    afternoon = DecisionRecord(DecisionType.REJECTED, date(2026, 7, 5), id=2,
+                               created_at=datetime(2026, 7, 5, 15))
+    assert get_current_decision([afternoon, morning]) is afternoon
+    assert get_current_decision([morning, afternoon]) is afternoon
+
+
+def test_equal_date_and_timestamp_use_id_regardless_of_input_order():
+    approved = DecisionRecord(DecisionType.APPROVED, date(2026, 7, 5), id=1)
+    rejected = DecisionRecord(DecisionType.REJECTED, date(2026, 7, 5), id=2)
+    assert get_current_decision([rejected, approved]) is rejected
+    assert get_current_decision([approved, rejected]) is rejected
 
 
 def test_days_to_decision():

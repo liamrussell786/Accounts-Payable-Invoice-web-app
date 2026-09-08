@@ -30,6 +30,7 @@ export function DashboardPage() {
     { label: "Qty", value: data.exception_breakdown.qty_mismatch },
     { label: "Duplicate", value: data.exception_breakdown.duplicate },
     { label: "Missing PO", value: data.exception_breakdown.missing_po },
+    { label: "Incomplete PO", value: data.exception_breakdown.incomplete_po },
     { label: "Missing Rcpt", value: data.exception_breakdown.missing_receipt },
     { label: "Currency", value: data.exception_breakdown.currency_mismatch },
   ];

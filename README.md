@@ -11,16 +11,24 @@ Every rule below reflects a real, deliberate AP control decision — not a gener
 - **Zero-tolerance 3-way matching.** Invoice amount and quantity are checked against the PO on file; both price and quantity tolerance default to **0%**, configurable centrally rather than per-invoice. A missing PO number is its own distinct exception (`Escalate — No PO`), never silently treated as a match.
 - **No auto-approval, structurally, not just by convention.** The system computes exceptions; it never writes "Approved." That word can only appear in the database as a row in the decisions table, entered by a named human — there is no code path that sets it any other way.
 - **Duplicate detection uses two independent signatures.** An invoice is flagged as a possible duplicate if its invoice number collides with another *or* if supplier + amount + invoice date collide — either one fires the check. Invoice numbers are deliberately **not** a unique database constraint: a collision is a detection event for a human to investigate (a legitimate resubmission, or a real fraud attempt), not something the system should silently reject.
-- **A strict exception-priority order.** When an invoice trips more than one rule at once, only one status is shown — and which one wins is a genuine business judgment call, not an implementation detail: Duplicate Suspected outranks Missing PO, which outranks Currency Mismatch, which outranks Price Mismatch, which outranks Quantity Mismatch. Documentation risk is treated as more urgent than a value dispute, which is treated as more urgent than routine review.
-- **Value-based approval routing.** Invoices under £1,000 route to a single reviewer; £1,000–£9,999.99 requires two; £10,000 and above requires two reviewers *and* sign-off from the department's designated Business Owner — segregation of duties enforced by amount, not by trust.
-- **Query and pending-decision SLAs share one threshold.** An invoice with no decision yet, or a supplier query with no resolution yet, is flagged stale after 5 days — the same configured value drives both, so the policy can't drift out of sync between the two workflows the way hardcoded duplicates tend to.
+- **A strict exception-priority order.** When an invoice trips more than one rule at once, only one status is shown — and which one wins is a genuine business judgment call, not an implementation detail: Duplicate Suspected outranks Missing PO, then Incomplete PO Data, then Currency Mismatch, which outranks Price Mismatch, which outranks Quantity Mismatch. Documentation risk is treated as more urgent than a value dispute, which is treated as more urgent than routine review.
+- **Value-based approval routing.** Invoices under £1,000 route to a single reviewer; £1,000–£9,999.99 requires two; £10,000 and above requires two reviewers *and* sign-off from the department's designated Business Owner. Approvals count distinct reviewer IDs; required owner sign-off is additional to those reviewers. Partial approvals remain Pending and cannot enter a payment run. A rejection or query resets all approvals, so the next review round needs fresh sign-offs. Reviewer identity is still selected locally, not authenticated; this enforces workflow counts, not verified human identity.
+- **Query and pending-decision SLAs share one threshold.** An invoice awaiting approvals (including partial approvals), or a supplier query with no resolution yet, is flagged stale after 5 days — the same configured value drives both, so the policy can't drift out of sync between the two workflows the way hardcoded duplicates tend to.
 - **Creditor reconciliation** matches supplier statement lines against the ledger by invoice number and independently flags two different problems: a timing difference (found, but dated differently) versus a genuine balance mismatch (found, but off by more than a penny) — because an AP team needs to know which one it's looking at before it can act.
-- **Payment run eligibility** is intentionally narrow: an invoice is only ever payable if it has a currently-Approved decision *and* its due date falls inside a configurable cutoff window. No currency grouping, no discount-capture logic yet — a deliberate v1 boundary, not an oversight, and one the app is explicit about rather than quietly wrong about.
+- **Payment run eligibility** is intentionally narrow: an invoice is only payable once its required reviewer approvals and any additional department-owner sign-off are complete, its current decision is Approved, and its due date is on or before the cutoff. Payment-run totals and supplier summaries are separated by currency; no currency conversion is performed. Discount capture remains outside v1.
+
+### Decision ordering and incomplete PO data
+
+Decision history uses business date, then the server creation timestamp, then row ID. This makes same-day approvals and reversals deterministic without changing the schema. New decisions require an existing reviewer and cannot be future-dated.
+
+A PO number without its amount, quantity ordered, or quantity received is **Escalate — Incomplete PO Data**, not Ready for Review. Entered zero values remain valid data and are evaluated by the normal matching rules. A blank or whitespace-only PO number is **Escalate — No PO**.
+
+The payment API now returns `ready_totals: [{ currency_code, total_amount }]` instead of the ambiguous `ready_total`. Each supplier summary also includes `currency_code`. Update any external consumers alongside the frontend.
 
 ## Engineering
 
 - **Backend:** Python, FastAPI, SQLAlchemy 2.0, Alembic migrations, PostgreSQL. Every business rule above lives as a small, pure, independently-tested Python function in `app/logic/` — no database or web-framework imports allowed in that layer. `app/services/` wires those functions to live data; `app/api/` stays thin. Exception status is **never stored** — it's recomputed from live data on every read (`compute_triage()`), the same way the underlying control logic has to hold true at any moment in a real AP system, not just at the moment it was last saved.
-- **90 automated tests**, including integration tests that run against a real Postgres database inside a transaction that's rolled back after every test — so the suite leaves zero residue and can run repeatedly against the same database without ever needing a reset.
+- **Automated unit, service and HTTP regression tests**, including integration tests that run against a real Postgres database inside a transaction that's rolled back after every test — so the suite leaves zero residue and can run repeatedly against the same database without ever needing a reset.
 - **Frontend:** React + TypeScript (Vite), with an invoice queue, full exception breakdown per invoice, an approval-routing worklist, a supplier query log, a payment-run builder, creditor reconciliation, and a KPI dashboard with hand-rolled SVG/CSS charts — no charting library dependency for something this small.
 - **Docker Compose one-command setup**, verified by actually cloning the public repo fresh into an isolated directory and running `docker compose up` from a cold, unmodified state — not just written and assumed to work.
 - **Authentication:** deliberately not present yet. A full JWT-based login system was built and verified working, then removed again on purpose rather than shipped half-secured — every action in the system is still individually attributed to a named reviewer, it's just selected rather than logged into. Real auth is scoped for later, once it can be paired with a proper security review rather than bolted on as a checkbox.
@@ -69,6 +77,27 @@ npm run dev
 **Database:** see `backend/scripts/setup_db.sql` for creating the dedicated `ap_webapp` database/role. Requires PostgreSQL running locally with a known superuser password (`backend/scripts/reset_postgres_password.ps1` is a one-time recovery script if that password is lost).
 
 **Running the full app locally:** start the backend (`uvicorn app.main:app --reload`, port 8000) and the frontend (`npm run dev`, port 5173) in separate terminals, then open http://localhost:5173. The frontend defaults to calling the API at `http://localhost:8000`; override with a `VITE_API_BASE_URL` env var if needed.
+
+## Running regression tests
+
+Against a dedicated, migrated and seeded PostgreSQL database:
+
+```sh
+cd backend
+# Set DATABASE_URL to your test database first.
+python -m alembic upgrade head
+python -m app.seed
+python -m pytest -q
+```
+
+The HTTP tests use the same rollback-isolated database fixture as the service tests. They cover approval tiers, repeated reviewers, separate owner sign-off, same-day reversals, fresh approvals after rejection/query, mixed-currency payment totals and incomplete PO data.
+
+```sh
+cd frontend
+npm ci
+npm run build
+npm run lint
+```
 
 ## What's built vs. what's next
 

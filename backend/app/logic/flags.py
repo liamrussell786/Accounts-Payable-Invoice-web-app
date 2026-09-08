@@ -8,12 +8,23 @@ Source of truth:
 """
 
 from datetime import date
+from decimal import Decimal
 
 from app.logic.matching import MatchResult
 
 
 def is_missing_po(po_number: str | None) -> bool:
-    return not po_number
+    return not po_number or not po_number.strip()
+
+
+def is_incomplete_po(
+    po_number: str | None, po_amount: Decimal | None,
+    qty_ordered: int | None, qty_received: int | None,
+) -> bool:
+    """A supplied PO needs amount and both quantities; zero is valid data."""
+    return not is_missing_po(po_number) and any(
+        value is None for value in (po_amount, qty_ordered, qty_received)
+    )
 
 
 def is_missing_receipt(
