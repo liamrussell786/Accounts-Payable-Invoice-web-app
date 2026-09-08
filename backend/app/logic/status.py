@@ -8,6 +8,7 @@ disputes, which outrank routine review:
 
     1. Duplicate Check = DUPLICATE      -> Hold — Duplicate Suspected
     2. Missing PO                       -> Escalate — No PO
+       Incomplete PO fields             -> Escalate — Incomplete PO Data
     3. Currency Check = MISMATCH        -> Escalate — Currency Mismatch
     4. Price Match = MISMATCH           -> Query — Price Mismatch
     5. Qty Match = MISMATCH             -> Query — Qty Mismatch
@@ -28,6 +29,7 @@ from app.logic.matching import MatchResult
 class TriageStatus(str, Enum):
     HOLD_DUPLICATE = "Hold — Duplicate Suspected"
     ESCALATE_NO_PO = "Escalate — No PO"
+    ESCALATE_INCOMPLETE_PO = "Escalate — Incomplete PO Data"
     ESCALATE_CURRENCY_MISMATCH = "Escalate — Currency Mismatch"
     QUERY_PRICE_MISMATCH = "Query — Price Mismatch"
     QUERY_QTY_MISMATCH = "Query — Qty Mismatch"
@@ -41,6 +43,7 @@ class TriageFlags:
     currency_match: MatchResult
     price_match: MatchResult
     qty_match: MatchResult
+    is_incomplete_po: bool = False
 
 
 def classify_status(flags: TriageFlags) -> TriageStatus:
@@ -48,6 +51,8 @@ def classify_status(flags: TriageFlags) -> TriageStatus:
         return TriageStatus.HOLD_DUPLICATE
     if flags.is_missing_po:
         return TriageStatus.ESCALATE_NO_PO
+    if flags.is_incomplete_po:
+        return TriageStatus.ESCALATE_INCOMPLETE_PO
     if flags.currency_match is MatchResult.MISMATCH:
         return TriageStatus.ESCALATE_CURRENCY_MISMATCH
     if flags.price_match is MatchResult.MISMATCH:

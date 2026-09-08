@@ -48,6 +48,7 @@ def get_dashboard(db: Session = Depends(get_db)):
             or result.qty_match == MatchResult.MISMATCH
             or result.is_duplicate
             or result.is_missing_po
+            or result.is_incomplete_po
             or result.currency_match == MatchResult.MISMATCH
         )
         if has_exception:
@@ -61,6 +62,8 @@ def get_dashboard(db: Session = Depends(get_db)):
             breakdown["duplicate"] += 1
         if result.is_missing_po:
             breakdown["missing_po"] += 1
+        if result.is_incomplete_po:
+            breakdown["incomplete_po"] += 1
         if result.is_missing_receipt:
             breakdown["missing_receipt"] += 1
         if result.currency_match == MatchResult.MISMATCH:
@@ -97,6 +100,7 @@ def get_dashboard(db: Session = Depends(get_db)):
             qty_mismatch=breakdown["qty_mismatch"],
             duplicate=breakdown["duplicate"],
             missing_po=breakdown["missing_po"],
+            incomplete_po=breakdown["incomplete_po"],
             missing_receipt=breakdown["missing_receipt"],
             currency_mismatch=breakdown["currency_mismatch"],
         ),

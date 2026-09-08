@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { PaymentRun } from "../types";
 
-function formatCurrency(amount: string, currency = "GBP"): string {
+function formatCurrency(amount: string, currency: string): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(Number(amount));
 }
 
@@ -30,7 +30,7 @@ export function PaymentRunBuilderPage() {
         <div>
           <h1 className="page-title">Payment Run Builder</h1>
           <p className="page-subtitle">
-            What's actually ready to pay right now — Approved and due within the window below.
+            Required approvals complete and due within the window below. Totals are kept in each invoice's currency.
           </p>
         </div>
       </div>
@@ -56,10 +56,12 @@ export function PaymentRunBuilderPage() {
               <div className="stat-value">{run.ready.length}</div>
               <div className="stat-label">Invoices Ready to Pay</div>
             </div>
-            <div className="stat-card">
-              <div className="stat-value">{formatCurrency(run.ready_total)}</div>
-              <div className="stat-label">Total Amount Due</div>
-            </div>
+            {run.ready_totals.map((total) => (
+              <div className="stat-card" key={total.currency_code}>
+                <div className="stat-value">{formatCurrency(total.total_amount, total.currency_code)}</div>
+                <div className="stat-label">Total Amount Due · {total.currency_code}</div>
+              </div>
+            ))}
             <div className="stat-card">
               <div className="stat-value">{run.pending.length}</div>
               <div className="stat-label">Still Blocked</div>
@@ -81,10 +83,10 @@ export function PaymentRunBuilderPage() {
                 </thead>
                 <tbody>
                   {run.summary.map((s) => (
-                    <tr key={s.supplier_name} style={{ cursor: "default" }}>
+                    <tr key={`${s.supplier_name}-${s.currency_code}`} style={{ cursor: "default" }}>
                       <td>{s.supplier_name}</td>
                       <td>{s.invoice_count}</td>
-                      <td>{formatCurrency(s.total_amount)}</td>
+                      <td>{formatCurrency(s.total_amount, s.currency_code)} ({s.currency_code})</td>
                     </tr>
                   ))}
                 </tbody>

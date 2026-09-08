@@ -4,9 +4,8 @@ Source of truth: Payment Run Builder's supplier-summary and detail-table
 criteria (SUMIFS/COUNTIFS conditions):
     Decision Status = "Approved" AND Due Date <= TODAY() + cutoff_days
 
-Note this is genuinely the only gate the workbook applies — no currency
-grouping, no value-tier check, nothing else. Documented in the spreadsheet
-audit as a deliberate v1 simplification; carried forward unchanged here.
+The web app additionally requires the full approval tier, including separate
+owner sign-off where applicable. Currency totals are grouped in the API.
 """
 
 from datetime import date, timedelta
@@ -20,7 +19,13 @@ def is_payable(
     due_date: date,
     today: date,
     cutoff_days: int,
+    *,
+    approval_complete: bool,
 ) -> bool:
-    if current_decision is None or current_decision.decision != DecisionType.APPROVED:
+    if (
+        not approval_complete
+        or current_decision is None
+        or current_decision.decision != DecisionType.APPROVED
+    ):
         return False
     return due_date <= today + timedelta(days=cutoff_days)

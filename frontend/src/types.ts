@@ -3,6 +3,7 @@ export type MatchResult = "MATCH" | "MISMATCH" | "N/A";
 export type TriageStatus =
   | "Hold — Duplicate Suspected"
   | "Escalate — No PO"
+  | "Escalate — Incomplete PO Data"
   | "Escalate — Currency Mismatch"
   | "Query — Price Mismatch"
   | "Query — Qty Mismatch"
@@ -48,11 +49,15 @@ export interface TriageResult {
   qty_match: MatchResult;
   is_duplicate: boolean;
   is_missing_po: boolean;
+  is_incomplete_po: boolean;
   is_missing_receipt: boolean;
   currency_match: MatchResult;
   is_overdue: boolean;
   reviewers_required: number;
   owner_signoff_required: boolean;
+  reviewers_approved: number;
+  owner_approved: boolean;
+  approval_complete: boolean;
   current_decision_status: string;
   is_stale: boolean;
   days_pending: number | null;
@@ -124,6 +129,7 @@ export interface PaymentRunLine {
 
 export interface PaymentRunSupplierSummary {
   supplier_name: string;
+  currency_code: string;
   invoice_count: number;
   total_amount: string;
 }
@@ -131,7 +137,7 @@ export interface PaymentRunSupplierSummary {
 export interface PaymentRun {
   cutoff_days: number;
   summary: PaymentRunSupplierSummary[];
-  ready_total: string;
+  ready_totals: { currency_code: string; total_amount: string }[];
   ready: PaymentRunLine[];
   pending: PaymentRunLine[];
 }
@@ -163,6 +169,7 @@ export interface ExceptionBreakdown {
   qty_mismatch: number;
   duplicate: number;
   missing_po: number;
+  incomplete_po: number;
   missing_receipt: number;
   currency_mismatch: number;
 }
